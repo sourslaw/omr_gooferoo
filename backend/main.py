@@ -2,12 +2,12 @@
 FastAPI backend for IIIF Sheet Music OMR Player.
 """
 import logging
-from fastapi import FastAPI, HTTPException, CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import uvicorn
 
-from iiif_parser import get_canvas_image_url
+from iiif_parser import get_canvas_image_url, get_manifest_pages
 from omr_service import process_sheet_music
 
 
@@ -19,10 +19,16 @@ app = FastAPI(
     description="REST API for optical music recognition on IIIF manifests"
 )
 
-# Enable CORS for frontend on localhost:5173
+# Enable CORS for local frontend dev servers
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -41,6 +47,20 @@ class OMRResponse(BaseModel):
     image_url: str = Field(..., description="IIIF Image API URL used")
     musicxml: str = Field(..., description="Generated MusicXML")
     cached: bool = Field(..., description="Whether result was from cache")
+
+
+class ManifestPage(BaseModel):
+    """Single manifest page/canvas metadata."""
+    index: int
+    label: str
+    canvas_id: str
+
+
+class ManifestInfoResponse(BaseModel):
+    """Manifest metadata used by the frontend page selector."""
+    manifest_url: str
+    total_canvases: int
+    pages: list[ManifestPage]
 
 
 @app.get("/")
@@ -91,5 +111,25 @@ async def run_omr(request: OMRRequest):
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
+@app.get("/api/manifest-info", response_model=ManifestInfoResponse)
+async def manifest_info(manifest_url: str):
+    """
+    Resolve manifest canvases/pages so the frontend can select page index for OMR.
+    """
+    try:
+        pages = get_manifest_pages(manifest_url)
+        return ManifestInfoResponse(
+            manifest_url=manifest_url,
+            total_canvases=len(pages),
+            pages=[ManifestPage(**page) for page in pages],
+        )
+    except ValueError as e:
+        logger.error(f"Invalid manifest structure: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to fetch manifest info: {e}")
+        raise HTTPException(status_code=500, detail="Could not load manifest info")
+
+
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=8000)

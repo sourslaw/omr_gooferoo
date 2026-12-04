@@ -1,78 +1,37 @@
 /**
- * Wrapper for Universal Viewer v4 with IIIF manifest support and canvas tracking.
+ * Wrapper for Universal Viewer v4 with IIIF manifest support.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 
 export const UniversalViewerWrapper = ({ 
   manifestUrl, 
+  canvasIndex = 0,
   onCanvasChange = () => {} 
 }) => {
-  const containerRef = useRef(null);
-  const uvInstanceRef = useRef(null);
+  const viewerSrc = useMemo(() => {
+    if (!manifestUrl) return '';
+    const encodedManifest = encodeURIComponent(manifestUrl);
+    const safeCanvasIndex = Number.isInteger(canvasIndex) && canvasIndex >= 0 ? canvasIndex : 0;
+    // Keep manifest in hash for UV parsing, and in query to force full iframe reload on change.
+    return `https://uv-v4.netlify.app/uv.html?manifestReload=${encodedManifest}&canvasReload=${safeCanvasIndex}#?manifest=${encodedManifest}&cv=${safeCanvasIndex}`;
+  }, [manifestUrl, canvasIndex]);
 
   useEffect(() => {
-    if (!manifestUrl) return;
-
-    // Dynamically load Universal Viewer if not already loaded
-    if (!window.UV) {
-      const script = document.createElement('script');
-      script.src = 'https://universalviewer.io/uv/uv.js';
-      script.async = true;
-      script.onload = () => {
-        initializeViewer();
-      };
-      document.head.appendChild(script);
-    } else {
-      initializeViewer();
-    }
-
-    function initializeViewer() {
-      if (containerRef.current && window.UV) {
-        // Clear previous instance
-        if (uvInstanceRef.current) {
-          uvInstanceRef.current.destroy?.();
-        }
-        
-        containerRef.current.innerHTML = '';
-        
-        const config = {
-          id: 'uv',
-          root: containerRef.current,
-          iiifManifestId: manifestUrl,
-          canvasIndex: 0,
-          config: {},
-          persistent: false
-        };
-
-        window.UV.init(config).then((instance) => {
-          uvInstanceRef.current = instance;
-          
-          // Subscribe to canvas change events
-          if (instance.on) {
-            instance.on('canvasIndexChange', (index) => {
-              onCanvasChange(index);
-            });
-          }
-        }).catch((err) => {
-          console.error('Universal Viewer initialization failed:', err);
-        });
-      }
-    }
-
-    return () => {
-      // Cleanup on unmount or manifest change
-      if (uvInstanceRef.current?.destroy) {
-        uvInstanceRef.current.destroy();
-        uvInstanceRef.current = null;
-      }
-    };
+    // Reset to first canvas when manifest changes.
+    onCanvasChange(0);
   }, [manifestUrl, onCanvasChange]);
 
+  if (!viewerSrc) {
+    return null;
+  }
+
   return (
-    <div 
-      ref={containerRef} 
-      id="uv" 
-      style={{ width: '100%', height: '80vh' }}
+    <iframe
+      key={viewerSrc}
+      title="Universal Viewer"
+      src={viewerSrc}
+      style={{ width: '100%', height: '80vh', border: '0' }}
+      allow="fullscreen"
     />
   );
 };

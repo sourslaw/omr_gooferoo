@@ -4,7 +4,7 @@ A full-stack web application for viewing digitized sheet music from IIIF manifes
 
 ## 🎯 Features
 
-- **Universal Viewer Integration**: Display IIIF v2 manifests from CONTENTdm with multi-page navigation
+- **Universal Viewer Integration**: Display IIIF manifests (v2 and v3) with in-app page selection
 - **Real-Time OMR**: Convert sheet music images to MusicXML using `homr` (Handwritten Optical Music Recognition)
 - **Interactive Score Display**: Render MusicXML with OpenSheetMusicDisplay (OSMD)
 - **Web Audio Synthesis**: Play recognized scores with Tone.js synthesizer
@@ -13,7 +13,7 @@ A full-stack web application for viewing digitized sheet music from IIIF manifes
 - **Preconfigured Manifests**: Two example IIIF manifests from University of Minnesota Libraries
   - Score 1: "Hail! Minnesota" (anthem sheet music)
   - Score 2: "Andante Misterioso No. 6" (silent film music)
-- **Custom Manifest Support**: Paste any IIIF v2 manifest URL to transcribe
+- **Custom Manifest Support**: Paste any IIIF v2/v3 manifest URL to transcribe
 - **MusicXML Export**: Download recognized scores for use in other music software
 
 ## 📋 Prerequisites
@@ -93,16 +93,16 @@ Before running this application, ensure you have:
 ### Select a Manifest
 
 - Click **Score 1** or **Score 2** to load a preconfigured manifest
-- Or paste a custom IIIF v2 manifest URL in the input field
+- Or paste a custom IIIF v2/v3 manifest URL in the input field and click **Load URL**
 
 ### Navigate Pages
 
-- Use the **Universal Viewer** on the left pane to browse pages of the manuscript
-- The viewer will emit page-change events
+- Use the **Page** dropdown to choose the canvas/page you want to transcribe
+- The Universal Viewer reloads to that selected page
 
 ### Run OMR & Play Audio
 
-1. Click **"Listen to Current Page (Run OMR)"** to transcribe the currently viewed page
+1. Click **"Listen to Current Page (Run OMR)"** to transcribe the currently selected page
 2. The backend will:
    - Fetch the page image from IIIF Image API
    - Run `homr` for optical music recognition
@@ -160,6 +160,13 @@ Content-Type: application/json
 }
 ```
 
+### Get Manifest Page Metadata
+```
+GET /api/manifest-info?manifest_url=<manifest-url>
+```
+
+Returns page/canvas labels and indices used by the frontend page selector.
+
 **Response:**
 ```json
 {
@@ -198,7 +205,7 @@ gunicorn -w 4 -k uvicorn.workers.UvicornWorker main:app
 
 ### "Failed to load manifest"
 - Confirm the IIIF manifest URL is reachable
-- Verify it's a valid IIIF v2 Presentation API manifest
+- Verify it's a valid IIIF v2 or v3 Presentation API manifest
 - Check browser network tab for details
 
 ### "OMR processing failed" or timeout

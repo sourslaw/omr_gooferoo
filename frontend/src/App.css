@@ -127,6 +127,26 @@ body {
   display: flex;
   gap: 10px;
   align-items: center;
+  flex-wrap: wrap;
+}
+
+.page-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.page-selector select {
+  height: 34px;
+  border: none;
+  border-radius: 6px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #333;
+  background: #fff;
 }
 
 .action-btn {
@@ -305,6 +325,28 @@ body {
 .tempo-control span {
   min-width: 35px;
   text-align: right;
+}
+
+.instrument-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #666;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.instrument-control label {
+  white-space: nowrap;
+}
+
+.instrument-control select {
+  height: 30px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 0 8px;
+  font-size: 12px;
+  background: #fff;
 }
 
 /* OSMD Container */

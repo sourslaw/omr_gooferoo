@@ -1,7 +1,7 @@
 /**
  * Main App Component: Layout and state management for IIIF OMR Player
  */
-import React, { useState, useRef } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
 import axios from 'axios';
 import UniversalViewerWrapper from './components/UniversalViewerWrapper';
 import ScoreAudioPlayer from './components/ScoreAudioPlayer';
@@ -24,26 +24,74 @@ const MANIFESTS = [
 function App() {
   const [selectedManifestId, setSelectedManifestId] = useState('coll175');
   const [currentCanvasIndex, setCurrentCanvasIndex] = useState(0);
+  const [manifestPages, setManifestPages] = useState([]);
+  const [isManifestLoading, setIsManifestLoading] = useState(false);
   const [musicxml, setMusicxml] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [customManifestInput, setCustomManifestInput] = useState('');
   const [customManifestUrl, setCustomManifestUrl] = useState('');
   const alertTimeoutRef = useRef(null);
 
   const selectedManifest = MANIFESTS.find(m => m.id === selectedManifestId);
-  const manifestUrl = customManifestUrl || selectedManifest.url;
+  const normalizedCustomManifestUrl = customManifestUrl.trim();
+  const manifestUrl = normalizedCustomManifestUrl || selectedManifest.url;
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const fetchManifestInfo = async () => {
+      if (!manifestUrl) return;
+      setIsManifestLoading(true);
+      try {
+        const response = await axios.get('http://localhost:8000/api/manifest-info', {
+          params: { manifest_url: manifestUrl }
+        });
+        if (cancelled) return;
+        const pages = Array.isArray(response.data?.pages) ? response.data.pages : [];
+        setManifestPages(pages);
+        setCurrentCanvasIndex((prev) => (prev < pages.length ? prev : 0));
+      } catch (err) {
+        if (!cancelled) {
+          setManifestPages([]);
+          setCurrentCanvasIndex(0);
+          console.error('Manifest info request failed:', err);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsManifestLoading(false);
+        }
+      }
+    };
+
+    fetchManifestInfo();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [manifestUrl]);
 
   const handleManifestChange = (id) => {
     setSelectedManifestId(id);
+    setCustomManifestInput('');
     setCustomManifestUrl('');
+    setCurrentCanvasIndex(0);
     setMusicxml(null);
     setError(null);
   };
 
-  const handleCanvasChange = (index) => {
+  const applyCustomManifestUrl = (rawUrl) => {
+    const nextUrl = rawUrl.trim();
+    setCustomManifestInput(nextUrl);
+    setCustomManifestUrl(nextUrl);
+    setCurrentCanvasIndex(0);
+    setMusicxml(null);
+    setError(null);
+  };
+
+  const handleCanvasChange = useCallback((index) => {
     setCurrentCanvasIndex(index);
     setMusicxml(null);
-  };
+  }, []);
 
   const handleRunOMR = async () => {
     setIsLoading(true);
@@ -108,17 +156,37 @@ function App() {
           <div className="custom-manifest-input">
             <input
               type="text"
-              placeholder="Or paste a custom IIIF v2 manifest URL..."
-              value={customManifestUrl}
-              onChange={(e) => setCustomManifestUrl(e.target.value)}
+              placeholder="Or paste a custom IIIF manifest URL (v2/v3)..."
+              value={customManifestInput}
+              onChange={(e) => setCustomManifestInput(e.target.value)}
+              onPaste={(e) => {
+                const pastedText = e.clipboardData?.getData('text') || '';
+                if (!pastedText) return;
+                e.preventDefault();
+                applyCustomManifestUrl(pastedText);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  applyCustomManifestUrl(customManifestInput);
+                }
+              }}
               className="manifest-url-input"
             />
-            {customManifestUrl && (
+            <button
+              className="clear-btn"
+              onClick={() => applyCustomManifestUrl(customManifestInput)}
+              disabled={!customManifestInput.trim()}
+            >
+              Load URL
+            </button>
+            {customManifestInput && (
               <button 
                 className="clear-btn"
                 onClick={() => {
+                  setCustomManifestInput('');
                   setCustomManifestUrl('');
                   setSelectedManifestId('coll175');
+                  setCurrentCanvasIndex(0);
                   setMusicxml(null);
                 }}
               >
@@ -130,6 +198,25 @@ function App() {
 
         {/* Primary Action */}
         <div className="action-bar">
+          <div className="page-selector">
+            <label htmlFor="page-select">Page:</label>
+            <select
+              id="page-select"
+              value={currentCanvasIndex}
+              onChange={(e) => {
+                setCurrentCanvasIndex(parseInt(e.target.value, 10));
+                setMusicxml(null);
+                setError(null);
+              }}
+              disabled={isLoading || isManifestLoading || manifestPages.length === 0}
+            >
+              {(manifestPages.length ? manifestPages : [{ index: 0, label: 'Page 1' }]).map((page) => (
+                <option key={page.index} value={page.index}>
+                  {page.label || `Page ${page.index + 1}`}
+                </option>
+              ))}
+            </select>
+          </div>
           <button 
             className="action-btn"
             onClick={handleRunOMR}
@@ -154,6 +241,7 @@ function App() {
           <div className="pane-label">📖 Original Scan</div>
           <UniversalViewerWrapper 
             manifestUrl={manifestUrl}
+            canvasIndex={currentCanvasIndex}
             onCanvasChange={handleCanvasChange}
           />
         </div>
