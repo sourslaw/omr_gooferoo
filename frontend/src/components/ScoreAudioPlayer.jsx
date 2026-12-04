@@ -1,87 +1,92 @@
 /**
  * Score Audio Player: Renders MusicXML via OSMD with real-time Web Audio playback.
- * Uses Tone.js for synthesized audio output with play/pause/stop and tempo control.
+ * Uses SoundFont sampled instruments for more realistic timbre.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import * as OpenSheetMusicDisplay from 'opensheetmusicdisplay';
-import * as Tone from 'tone';
+import Soundfont from 'soundfont-player';
 
 const INSTRUMENT_PRESETS = {
   piano: {
-    label: 'Piano-like',
-    synthType: Tone.Synth,
-    options: {
-      oscillator: { type: 'triangle' },
-      envelope: { attack: 0.005, decay: 0.12, sustain: 0.35, release: 0.2 }
-    }
-  },
-  sine: {
-    label: 'Soft Sine',
-    synthType: Tone.Synth,
-    options: {
-      oscillator: { type: 'sine' },
-      envelope: { attack: 0.01, decay: 0.1, sustain: 0.4, release: 0.25 }
-    }
-  },
-  bright: {
-    label: 'Bright Square',
-    synthType: Tone.Synth,
-    options: {
-      oscillator: { type: 'square' },
-      envelope: { attack: 0.003, decay: 0.08, sustain: 0.3, release: 0.12 }
-    }
-  },
-  fmBell: {
-    label: 'FM Bell',
-    synthType: Tone.FMSynth,
-    options: {
-      harmonicity: 3,
-      modulationIndex: 10,
-      envelope: { attack: 0.002, decay: 0.25, sustain: 0.1, release: 0.5 }
-    }
-  },
-  amOrgan: {
-    label: 'AM Organ',
-    synthType: Tone.AMSynth,
-    options: {
-      harmonicity: 1.5,
-      envelope: { attack: 0.01, decay: 0.06, sustain: 0.7, release: 0.2 }
-    }
+    label: 'Piano',
+    soundfont: 'acoustic_grand_piano',
+    gain: 0.9
   },
   acousticGuitar: {
     label: 'Acoustic Guitar',
-    synthType: Tone.Synth,
-    options: {
-      oscillator: { type: 'triangle' },
-      envelope: { attack: 0.002, decay: 0.18, sustain: 0.08, release: 0.12 }
-    }
+    soundfont: 'acoustic_guitar_nylon',
+    gain: 0.95
   },
   ukulele: {
     label: 'Ukulele',
-    synthType: Tone.Synth,
-    options: {
-      oscillator: { type: 'sine' },
-      envelope: { attack: 0.002, decay: 0.14, sustain: 0.04, release: 0.1 }
-    }
+    soundfont: 'acoustic_guitar_nylon',
+    gain: 0.78
+  },
+  violin: {
+    label: 'Violin',
+    soundfont: 'violin',
+    gain: 0.85
+  },
+  flute: {
+    label: 'Flute',
+    soundfont: 'flute',
+    gain: 0.85
+  },
+  organ: {
+    label: 'Organ',
+    soundfont: 'drawbar_organ',
+    gain: 0.9
   }
 };
 
 export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
   const containerRef = useRef(null);
   const osmdRef = useRef(null);
-  const synthRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [tempo, setTempo] = useState(120);
   const [instrument, setInstrument] = useState('piano');
-  const playbackStateRef = useRef({ isPlaying: false, currentMeasure: 0 });
+  const [isInstrumentLoading, setIsInstrumentLoading] = useState(false);
+  const playbackStateRef = useRef({ isPlaying: false });
   const scheduledTimeoutsRef = useRef([]);
+  const audioContextRef = useRef(null);
+  const playerRef = useRef(null);
+  const activeNodesRef = useRef([]);
 
-  const createSynth = (instrumentKey) => {
-    const preset = INSTRUMENT_PRESETS[instrumentKey] || INSTRUMENT_PRESETS.piano;
-    if (synthRef.current) {
-      synthRef.current.dispose();
+  const getAudioContext = () => {
+    if (!audioContextRef.current) {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      audioContextRef.current = new Ctor();
     }
-    synthRef.current = new Tone.PolySynth(preset.synthType, preset.options).toDestination();
+    return audioContextRef.current;
+  };
+
+  const stopActiveNodes = () => {
+    activeNodesRef.current.forEach((node) => {
+      if (node?.stop) {
+        try {
+          node.stop();
+        } catch (_error) {
+          // no-op
+        }
+      }
+    });
+    activeNodesRef.current = [];
+  };
+
+  const clearScheduledPlayback = () => {
+    scheduledTimeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
+    scheduledTimeoutsRef.current = [];
+  };
+
+  const loadInstrument = async (instrumentKey) => {
+    const preset = INSTRUMENT_PRESETS[instrumentKey] || INSTRUMENT_PRESETS.piano;
+    setIsInstrumentLoading(true);
+    try {
+      const context = getAudioContext();
+      playerRef.current = await Soundfont.instrument(context, preset.soundfont, { gain: preset.gain });
+    } finally {
+      setIsInstrumentLoading(false);
+    }
   };
 
   // Initialize OSMD when musicxml changes
@@ -90,12 +95,10 @@ export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
 
     const initOSMD = async () => {
       try {
-        // Clear previous instance
         if (containerRef.current) {
           containerRef.current.innerHTML = '';
         }
 
-        // Create OSMD instance
         const osmd = new OpenSheetMusicDisplay.OpenSheetMusicDisplay(
           containerRef.current,
           {
@@ -104,14 +107,9 @@ export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
           }
         );
 
-        // Load and render MusicXML
         await osmd.load(musicxml);
         osmd.render();
         osmdRef.current = osmd;
-
-        // Initialize Tone.js synthesizer with selected timbre.
-        createSynth(instrument);
-
       } catch (error) {
         console.error('OSMD initialization failed:', error);
       }
@@ -121,30 +119,50 @@ export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
 
     return () => {
       playbackStateRef.current.isPlaying = false;
-      scheduledTimeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
-      scheduledTimeoutsRef.current = [];
-      if (synthRef.current) {
-        synthRef.current.triggerRelease();
-        synthRef.current.dispose();
-        synthRef.current = null;
-      }
-      if (osmdRef.current) {
-        osmdRef.current = null;
+      clearScheduledPlayback();
+      stopActiveNodes();
+      osmdRef.current = null;
+    };
+  }, [musicxml, isLoading]);
+
+  useEffect(() => {
+    loadInstrument(instrument).catch((error) => {
+      console.error('Instrument load failed:', error);
+    });
+  }, [instrument]);
+
+  useEffect(() => {
+    return () => {
+      clearScheduledPlayback();
+      stopActiveNodes();
+      if (audioContextRef.current) {
+        audioContextRef.current.close().catch(() => undefined);
+        audioContextRef.current = null;
       }
     };
-  }, [instrument, musicxml, isLoading]);
+  }, []);
 
   const handlePlay = async () => {
-    if (!osmdRef.current || !synthRef.current) return;
+    if (!osmdRef.current || !musicxml) return;
 
     clearScheduledPlayback();
+    stopActiveNodes();
     setIsPlaying(true);
     playbackStateRef.current.isPlaying = true;
 
     try {
-      await Tone.start();
-      
-      // Parse and schedule the whole recognized sheet from MusicXML.
+      const context = getAudioContext();
+      if (context.state === 'suspended') {
+        await context.resume();
+      }
+
+      if (!playerRef.current) {
+        await loadInstrument(instrument);
+      }
+      if (!playerRef.current) {
+        throw new Error('No soundfont instrument loaded');
+      }
+
       const notes = extractNotesFromMusicXML(musicxml, tempo);
       if (notes.length === 0) {
         setIsPlaying(false);
@@ -152,47 +170,48 @@ export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
         return;
       }
 
-      let elapsedMs = 0;
+      let elapsed = 0;
+      const startAt = context.currentTime + 0.04;
+      const preset = INSTRUMENT_PRESETS[instrument] || INSTRUMENT_PRESETS.piano;
+
       notes.forEach((note) => {
-        const timeoutId = setTimeout(() => {
-          if (!playbackStateRef.current.isPlaying || !synthRef.current) return;
-          synthRef.current.triggerAttackRelease(note.pitch, note.durationSeconds);
-        }, elapsedMs);
-        scheduledTimeoutsRef.current.push(timeoutId);
-        elapsedMs += note.durationSeconds * 1000;
+        const node = playerRef.current.play(
+          note.pitch,
+          startAt + elapsed,
+          { duration: note.durationSeconds, gain: preset.gain }
+        );
+        activeNodesRef.current.push(node);
+        elapsed += note.durationSeconds;
       });
 
       const doneTimeoutId = setTimeout(() => {
         setIsPlaying(false);
         playbackStateRef.current.isPlaying = false;
+        activeNodesRef.current = [];
         scheduledTimeoutsRef.current = [];
-      }, elapsedMs + 50);
+      }, (elapsed + 0.05) * 1000);
       scheduledTimeoutsRef.current.push(doneTimeoutId);
-
     } catch (error) {
       console.error('Playback error:', error);
       setIsPlaying(false);
       playbackStateRef.current.isPlaying = false;
+      clearScheduledPlayback();
+      stopActiveNodes();
     }
   };
 
   const handlePause = () => {
     clearScheduledPlayback();
-    if (synthRef.current) {
-      synthRef.current.triggerRelease();
-    }
+    stopActiveNodes();
     setIsPlaying(false);
     playbackStateRef.current.isPlaying = false;
   };
 
   const handleStop = () => {
     clearScheduledPlayback();
-    if (synthRef.current) {
-      synthRef.current.triggerRelease();
-    }
+    stopActiveNodes();
     setIsPlaying(false);
     playbackStateRef.current.isPlaying = false;
-    playbackStateRef.current.currentMeasure = 0;
   };
 
   const handleTempoChange = (e) => {
@@ -201,22 +220,18 @@ export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
 
   const handleInstrumentChange = (e) => {
     const nextInstrument = e.target.value;
-    const wasPlaying = playbackStateRef.current.isPlaying;
-    if (wasPlaying) {
+    if (playbackStateRef.current.isPlaying) {
       clearScheduledPlayback();
-      if (synthRef.current) {
-        synthRef.current.triggerRelease();
-      }
+      stopActiveNodes();
       setIsPlaying(false);
       playbackStateRef.current.isPlaying = false;
     }
     setInstrument(nextInstrument);
-    createSynth(nextInstrument);
   };
 
   const handleDownloadMusicXML = () => {
     if (!musicxml) return;
-    
+
     const blob = new Blob([musicxml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -228,15 +243,10 @@ export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
     URL.revokeObjectURL(url);
   };
 
-  const clearScheduledPlayback = () => {
-    scheduledTimeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
-    scheduledTimeoutsRef.current = [];
-  };
-
   return (
     <div className="score-audio-player">
       <div className="player-controls">
-        <button onClick={handlePlay} disabled={isPlaying || !musicxml}>
+        <button onClick={handlePlay} disabled={isPlaying || !musicxml || isInstrumentLoading}>
           ▶ Play
         </button>
         <button onClick={handlePause} disabled={!isPlaying}>
@@ -245,7 +255,7 @@ export const ScoreAudioPlayer = ({ musicxml, isLoading = false }) => {
         <button onClick={handleStop} disabled={!musicxml}>
           ⏹ Stop
         </button>
-        
+
         <div className="tempo-control">
           <label htmlFor="tempo-slider">Tempo (BPM):</label>
           <input
@@ -352,7 +362,6 @@ function extractNotesFromMusicXML(musicxml, tempoBpm) {
     console.warn('Could not parse MusicXML notes for playback:', error);
   }
 
-  // Fallback short phrase if parsing fails.
   if (notes.length === 0) {
     return [
       { pitch: 'C4', durationSeconds: 0.25 },

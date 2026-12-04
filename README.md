@@ -7,9 +7,9 @@ A full-stack web application for viewing digitized sheet music from IIIF manifes
 - **Universal Viewer Integration**: Display IIIF manifests (v2 and v3) with in-app page selection
 - **Real-Time OMR**: Convert sheet music images to MusicXML using configurable OMR engine (`homr` or `audiveris`)
 - **Interactive Score Display**: Render MusicXML with OpenSheetMusicDisplay (OSMD)
-- **Web Audio Synthesis**: Play recognized scores with Tone.js synthesizer
+- **Realistic SoundFont Playback**: Play recognized scores with sampled instruments in browser
 - **Playback Controls**: Play, Pause, Stop, and Tempo (BPM) adjustment
-- **Instrument Presets**: Switch playback timbre (piano, guitar, ukulele, and more)
+- **Instrument Presets**: Switch playback timbre (piano, guitar, ukulele, violin, flute, organ)
 - **Smart Caching**: Cache OMR results by canvas for instant repeat access
 - **Preconfigured Manifests**: Two example IIIF manifests from University of Minnesota Libraries
   - Score 1: "Hail! Minnesota" (anthem sheet music)
