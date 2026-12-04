@@ -50,20 +50,18 @@ const INSTRUMENT_PRESETS = {
   },
   acousticGuitar: {
     label: 'Acoustic Guitar',
-    synthType: Tone.PluckSynth,
+    synthType: Tone.Synth,
     options: {
-      attackNoise: 0.9,
-      dampening: 3600,
-      resonance: 0.9
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.002, decay: 0.18, sustain: 0.08, release: 0.12 }
     }
   },
   ukulele: {
     label: 'Ukulele',
-    synthType: Tone.PluckSynth,
+    synthType: Tone.Synth,
     options: {
-      attackNoise: 0.8,
-      dampening: 5200,
-      resonance: 0.82
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.002, decay: 0.14, sustain: 0.04, release: 0.1 }
     }
   }
 };
