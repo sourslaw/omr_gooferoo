@@ -5,7 +5,7 @@ A full-stack web application for viewing digitized sheet music from IIIF manifes
 ## 🎯 Features
 
 - **Universal Viewer Integration**: Display IIIF manifests (v2 and v3) with in-app page selection
-- **Real-Time OMR**: Convert sheet music images to MusicXML using `homr` (Handwritten Optical Music Recognition)
+- **Real-Time OMR**: Convert sheet music images to MusicXML using configurable OMR engine (`homr` or `audiveris`)
 - **Interactive Score Display**: Render MusicXML with OpenSheetMusicDisplay (OSMD)
 - **Web Audio Synthesis**: Play recognized scores with Tone.js synthesizer
 - **Playback Controls**: Play, Pause, Stop, and Tempo (BPM) adjustment
@@ -31,13 +31,19 @@ Before running this application, ensure you have:
    npm --version
    ```
 
-3. **homr (Handwritten OMR)**: Optical music recognition engine
+3. **homr (Handwritten OMR)**: Default optical music recognition engine
    ```bash
    pip install homr
    homr --version  # Verify installation
    ```
    
    If `homr` is not available via pip or fails to install, refer to the [homr GitHub repository](https://github.com/antoniorv6/homr) for platform-specific installation instructions.
+
+4. **Audiveris (optional alternative engine)**: Java-based OMR engine
+   ```bash
+   audiveris -version
+   ```
+   Install from the [Audiveris releases](https://github.com/Audiveris/audiveris/releases) and ensure `audiveris` is in your PATH.
 
 ## 🚀 Quick Start
 
@@ -107,6 +113,9 @@ If `VITE_API_BASE_URL` is unset in production builds, the frontend falls back to
 - `OMR_CACHE_DIR` (optional): path for cache persistence.
   - Local default: `backend/cache`
   - Render recommended: `/var/data/cache`
+- `OMR_ENGINE` (optional): OMR engine selector.
+  - `homr` (default)
+  - `audiveris`
 
 ## 📖 Usage
 
@@ -125,7 +134,7 @@ If `VITE_API_BASE_URL` is unset in production builds, the frontend falls back to
 1. Click **"Listen to Current Page (Run OMR)"** to transcribe the currently selected page
 2. The backend will:
    - Fetch the page image from IIIF Image API
-   - Run `homr` for optical music recognition
+   - Run configured OMR engine (`homr` by default, or `audiveris`)
    - Cache the result for fast future access
 3. The recognized MusicXML appears in the right pane with playback controls
 
@@ -144,7 +153,7 @@ omr_gooferoo/
 ├── backend/
 │   ├── main.py                  # FastAPI server & /api/omr endpoint
 │   ├── iiif_parser.py           # IIIF manifest parsing & canvas extraction
-│   ├── omr_service.py           # OMR execution via homr CLI & caching
+│   ├── omr_service.py           # OMR execution via homr/audiveris & caching
 │   ├── cache/                   # Auto-created: cached MusicXML & image files
 │   └── requirements.txt         # Python dependencies
 ├── frontend/
@@ -239,7 +248,7 @@ In GitHub:
 
 ### Option B: Backend elsewhere
 
-Any Python host works as long as it can run `homr` and exposes:
+Any Python host works as long as it can run your configured OMR engine (`homr` or `audiveris`) and exposes:
 - `GET /`
 - `GET /api/manifest-info`
 - `POST /api/omr`
@@ -251,6 +260,10 @@ Then set frontend `VITE_API_BASE_URL` to that backend URL.
 ### "homr: command not found"
 - Ensure `homr` is installed: `pip install homr`
 - If installed but not in PATH, reinstall in the same environment as the backend
+
+### "audiveris not installed or not in PATH"
+- Install Audiveris and verify `audiveris -version` works in the same environment
+- Set `OMR_ENGINE=audiveris` only after Audiveris CLI is available
 
 ### "CORS error" in browser console
 - Verify the FastAPI backend is running

@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import shutil
+import zipfile
 from pathlib import Path
 import requests
 from typing import Tuple
@@ -12,6 +13,7 @@ from typing import Tuple
 
 CACHE_DIR = Path(os.getenv("OMR_CACHE_DIR", str(Path(__file__).parent / "cache"))).resolve()
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
+OMR_ENGINE = os.getenv("OMR_ENGINE", "homr").strip().lower()
 
 
 def run_homr(jpg_path: Path, cache_key: str) -> None:
@@ -50,9 +52,60 @@ def run_homr(jpg_path: Path, cache_key: str) -> None:
     raise RuntimeError(f"OMR failed for {cache_key}: could not run homr")
 
 
+def run_audiveris(jpg_path: Path, cache_key: str) -> None:
+    """Run Audiveris CLI in batch mode and export MusicXML."""
+    command = [
+        "audiveris",
+        "-batch",
+        "-transcribe",
+        "-export",
+        "-force",
+        "-output",
+        str(CACHE_DIR),
+        "--",
+        str(jpg_path),
+    ]
+
+    try:
+        subprocess.run(
+            command,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+    except subprocess.CalledProcessError as e:
+        output = (e.stderr or e.stdout or "").strip()
+        raise RuntimeError(f"OMR failed for {cache_key}: {output or str(e)}")
+    except FileNotFoundError:
+        raise RuntimeError("audiveris is not installed or not in PATH")
+
+
+def read_audiveris_musicxml(cache_key: str) -> str:
+    """Read Audiveris output from .mxl/.musicxml/.xml."""
+    base = CACHE_DIR / cache_key
+    mxl_path = base.with_suffix(".mxl")
+    if mxl_path.exists():
+        try:
+            with zipfile.ZipFile(mxl_path, "r") as zf:
+                xml_members = [name for name in zf.namelist() if name.lower().endswith(".xml")]
+                if not xml_members:
+                    raise RuntimeError(f"Audiveris output .mxl has no XML content for {cache_key}")
+                with zf.open(xml_members[0]) as xml_file:
+                    return xml_file.read().decode("utf-8")
+        except zipfile.BadZipFile as e:
+            raise RuntimeError(f"Invalid Audiveris .mxl output for {cache_key}: {e}")
+
+    for candidate in [base.with_suffix(".musicxml"), base.with_suffix(".xml")]:
+        if candidate.exists():
+            return candidate.read_text(encoding="utf-8")
+
+    raise RuntimeError(f"Audiveris did not generate MusicXML for {cache_key}")
+
+
 def process_sheet_music(cache_key: str, image_url: str) -> Tuple[str, bool]:
     """
-    Process sheet music via OMR (homr) with caching.
+    Process sheet music via OMR (homr/audiveris) with caching.
     
     Args:
         cache_key: Filesystem-safe unique identifier for the page
@@ -62,7 +115,7 @@ def process_sheet_music(cache_key: str, image_url: str) -> Tuple[str, bool]:
         Tuple of (musicxml_string, was_cached)
     
     Raises:
-        RuntimeError: If homr execution fails
+        RuntimeError: If OMR execution fails
         requests.RequestException: If image download fails
     """
     musicxml_path = CACHE_DIR / f"{cache_key}.musicxml"
@@ -83,14 +136,18 @@ def process_sheet_music(cache_key: str, image_url: str) -> Tuple[str, bool]:
     with open(jpg_path, "wb") as f:
         f.write(response.content)
     
-    # Run homr
-    run_homr(jpg_path, cache_key)
-    
-    # Read generated MusicXML
-    if not musicxml_path.exists():
-        raise RuntimeError(f"homr did not generate MusicXML for {cache_key}")
-    
-    with open(musicxml_path, "r", encoding="utf-8") as f:
-        musicxml_content = f.read()
+    if OMR_ENGINE == "homr":
+        run_homr(jpg_path, cache_key)
+        if not musicxml_path.exists():
+            raise RuntimeError(f"homr did not generate MusicXML for {cache_key}")
+        musicxml_content = musicxml_path.read_text(encoding="utf-8")
+    elif OMR_ENGINE == "audiveris":
+        run_audiveris(jpg_path, cache_key)
+        musicxml_content = read_audiveris_musicxml(cache_key)
+        musicxml_path.write_text(musicxml_content, encoding="utf-8")
+    else:
+        raise RuntimeError(
+            f"Unsupported OMR engine '{OMR_ENGINE}'. Use 'homr' or 'audiveris'."
+        )
     
     return musicxml_content, False
