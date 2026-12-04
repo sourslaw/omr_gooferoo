@@ -116,6 +116,9 @@ If `VITE_API_BASE_URL` is unset in production builds, the frontend falls back to
 - `OMR_ENGINE` (optional): OMR engine selector.
   - `homr` (default)
   - `audiveris`
+- `AUDIVERIS_CMD` (optional): Audiveris executable path/command.
+  - Default: `audiveris`
+  - Example macOS app path: `/Users/<you>/Applications/Audiveris.app/Contents/MacOS/Audiveris`
 
 ## 📖 Usage
 

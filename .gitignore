@@ -7,6 +7,8 @@ backend/.env
 backend/.env.local
 backend/cache/*.jpg
 backend/cache/*.musicxml
+backend/cache/*.mxl
+backend/cache/*.omr
 backend/cache/*.png
 backend/*.log
 

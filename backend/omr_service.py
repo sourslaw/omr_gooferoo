@@ -14,6 +14,7 @@ from typing import Tuple
 CACHE_DIR = Path(os.getenv("OMR_CACHE_DIR", str(Path(__file__).parent / "cache"))).resolve()
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 OMR_ENGINE = os.getenv("OMR_ENGINE", "homr").strip().lower()
+AUDIVERIS_CMD = os.getenv("AUDIVERIS_CMD", "audiveris").strip() or "audiveris"
 
 
 def run_homr(jpg_path: Path, cache_key: str) -> None:
@@ -55,11 +56,9 @@ def run_homr(jpg_path: Path, cache_key: str) -> None:
 def run_audiveris(jpg_path: Path, cache_key: str) -> None:
     """Run Audiveris CLI in batch mode and export MusicXML."""
     command = [
-        "audiveris",
+        AUDIVERIS_CMD,
         "-batch",
-        "-transcribe",
         "-export",
-        "-force",
         "-output",
         str(CACHE_DIR),
         "--",
