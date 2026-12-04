@@ -9,6 +9,7 @@ A full-stack web application for viewing digitized sheet music from IIIF manifes
 - **Interactive Score Display**: Render MusicXML with OpenSheetMusicDisplay (OSMD)
 - **Web Audio Synthesis**: Play recognized scores with Tone.js synthesizer
 - **Playback Controls**: Play, Pause, Stop, and Tempo (BPM) adjustment
+- **Instrument Presets**: Switch playback timbre (piano, guitar, ukulele, and more)
 - **Smart Caching**: Cache OMR results by canvas for instant repeat access
 - **Preconfigured Manifests**: Two example IIIF manifests from University of Minnesota Libraries
   - Score 1: "Hail! Minnesota" (anthem sheet music)
@@ -147,6 +148,7 @@ If `VITE_API_BASE_URL` is unset in production builds, the frontend falls back to
 - **Pause**: Pause audio playback
 - **Stop**: Stop and reset playback
 - **Tempo (BPM)**: Adjust playback speed (60–180 BPM)
+- **Instrument**: Choose playback preset (including Acoustic Guitar and Ukulele)
 - **Download MusicXML**: Export the score for use in DAWs or notation software
 
 ## 🏗️ Project Structure

@@ -47,6 +47,24 @@ const INSTRUMENT_PRESETS = {
       harmonicity: 1.5,
       envelope: { attack: 0.01, decay: 0.06, sustain: 0.7, release: 0.2 }
     }
+  },
+  acousticGuitar: {
+    label: 'Acoustic Guitar',
+    synthType: Tone.PluckSynth,
+    options: {
+      attackNoise: 0.9,
+      dampening: 3600,
+      resonance: 0.9
+    }
+  },
+  ukulele: {
+    label: 'Ukulele',
+    synthType: Tone.PluckSynth,
+    options: {
+      attackNoise: 0.8,
+      dampening: 5200,
+      resonance: 0.82
+    }
   }
 };
 
