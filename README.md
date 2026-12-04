@@ -98,6 +98,8 @@ Use [frontend/.env.example](/Users/lawans/Documents/02_Misc/omr_gooferoo/fronten
 VITE_API_BASE_URL=http://localhost:8000
 ```
 
+If `VITE_API_BASE_URL` is unset in production builds, the frontend falls back to `https://omr-gooferoo-backend.onrender.com`.
+
 #### Backend
 
 - `CORS_ORIGINS` (optional): comma-separated allowed origins for browser clients.
@@ -229,7 +231,7 @@ This repo includes [deploy-frontend-pages.yml](/Users/lawans/Documents/02_Misc/o
 In GitHub:
 1. Go to **Settings → Pages** and set source to **GitHub Actions**.
 2. Go to **Settings → Secrets and variables → Actions → Variables**.
-3. Add repository variable:
+3. (Optional) Add repository variable:
    - `VITE_API_BASE_URL` = your Render backend URL (e.g. `https://omr-gooferoo-backend.onrender.com`)
 4. Push to `main` and wait for the Pages workflow.
 

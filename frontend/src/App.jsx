@@ -7,7 +7,10 @@ import UniversalViewerWrapper from './components/UniversalViewerWrapper';
 import ScoreAudioPlayer from './components/ScoreAudioPlayer';
 import './App.css';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL
+  || (import.meta.env.PROD ? 'https://omr-gooferoo-backend.onrender.com' : 'http://localhost:8000')
+).replace(/\/+$/, '');
 
 // Preconfigured IIIF manifests
 const MANIFESTS = [
