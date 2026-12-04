@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: omr-gooferoo-backend
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    plan: starter
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.13
+      - key: OMR_CACHE_DIR
+        value: /var/data/cache
+      - key: CORS_ORIGINS
+        value: https://sourslaw.github.io
+    disk:
+      name: omr-cache
+      mountPath: /var/data
+      sizeGB: 1

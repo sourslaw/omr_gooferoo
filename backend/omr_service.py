@@ -8,8 +8,8 @@ import requests
 from typing import Tuple
 
 
-CACHE_DIR = Path(__file__).parent / "cache"
-CACHE_DIR.mkdir(exist_ok=True)
+CACHE_DIR = Path(os.getenv("OMR_CACHE_DIR", str(Path(__file__).parent / "cache"))).resolve()
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def process_sheet_music(cache_key: str, image_url: str) -> Tuple[str, bool]:
@@ -47,7 +47,7 @@ def process_sheet_music(cache_key: str, image_url: str) -> Tuple[str, bool]:
     
     # Run homr
     try:
-        result = subprocess.run(
+        subprocess.run(
             ["homr", str(jpg_path)],
             check=True,
             capture_output=True,

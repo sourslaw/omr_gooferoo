@@ -7,6 +7,8 @@ import UniversalViewerWrapper from './components/UniversalViewerWrapper';
 import ScoreAudioPlayer from './components/ScoreAudioPlayer';
 import './App.css';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+
 // Preconfigured IIIF manifests
 const MANIFESTS = [
   {
@@ -43,7 +45,7 @@ function App() {
       if (!manifestUrl) return;
       setIsManifestLoading(true);
       try {
-        const response = await axios.get('http://localhost:8000/api/manifest-info', {
+        const response = await axios.get(`${API_BASE_URL}/api/manifest-info`, {
           params: { manifest_url: manifestUrl }
         });
         if (cancelled) return;
@@ -99,7 +101,7 @@ function App() {
     setMusicxml(null);
 
     try {
-      const response = await axios.post('http://localhost:8000/api/omr', {
+      const response = await axios.post(`${API_BASE_URL}/api/omr`, {
         manifest_url: manifestUrl,
         canvas_index: currentCanvasIndex
       });

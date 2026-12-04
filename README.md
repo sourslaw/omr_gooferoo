@@ -88,6 +88,24 @@ Before running this application, ensure you have:
    
    The frontend will launch at **http://localhost:5173** and open in your default browser.
 
+### Environment Variables
+
+#### Frontend (`frontend/.env`)
+
+Use [frontend/.env.example](/Users/lawans/Documents/02_Misc/omr_gooferoo/frontend/.env.example) as a template:
+
+```bash
+VITE_API_BASE_URL=http://localhost:8000
+```
+
+#### Backend
+
+- `CORS_ORIGINS` (optional): comma-separated allowed origins for browser clients.
+  - Example: `https://sourslaw.github.io`
+- `OMR_CACHE_DIR` (optional): path for cache persistence.
+  - Local default: `backend/cache`
+  - Render recommended: `/var/data/cache`
+
 ## 📖 Usage
 
 ### Select a Manifest
@@ -186,12 +204,45 @@ npm run build
 ```
 Outputs optimized bundle to `frontend/dist/`.
 
-### Backend Deployment
-See `backend/main.py` for integration with production ASGI servers like Gunicorn:
-```bash
-pip install gunicorn
-gunicorn -w 4 -k uvicorn.workers.UvicornWorker main:app
-```
+## 🌐 Deployment
+
+### Option A: Recommended (Render backend + GitHub Pages frontend)
+
+#### 1) Deploy backend on Render
+
+This repo includes [render.yaml](/Users/lawans/Documents/02_Misc/omr_gooferoo/render.yaml) for a Render Blueprint web service.
+
+Manual Render settings (equivalent):
+- Root directory: `backend`
+- Build command: `pip install -r requirements.txt`
+- Start command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+- Python: 3.10.x
+- Disk mount: `/var/data` (1 GB+)
+- Env vars:
+  - `OMR_CACHE_DIR=/var/data/cache`
+  - `CORS_ORIGINS=https://sourslaw.github.io`
+
+#### 2) Deploy frontend on GitHub Pages
+
+This repo includes [deploy-frontend-pages.yml](/Users/lawans/Documents/02_Misc/omr_gooferoo/.github/workflows/deploy-frontend-pages.yml), which deploys `frontend/dist` to GitHub Pages on pushes to `main`.
+
+In GitHub:
+1. Go to **Settings → Pages** and set source to **GitHub Actions**.
+2. Go to **Settings → Secrets and variables → Actions → Variables**.
+3. Add repository variable:
+   - `VITE_API_BASE_URL` = your Render backend URL (e.g. `https://omr-gooferoo-backend.onrender.com`)
+4. Push to `main` and wait for the Pages workflow.
+
+> The Vite config auto-sets the correct base path for GitHub Pages builds.
+
+### Option B: Backend elsewhere
+
+Any Python host works as long as it can run `homr` and exposes:
+- `GET /`
+- `GET /api/manifest-info`
+- `POST /api/omr`
+
+Then set frontend `VITE_API_BASE_URL` to that backend URL.
 
 ## 🐛 Troubleshooting
 
@@ -200,8 +251,8 @@ gunicorn -w 4 -k uvicorn.workers.UvicornWorker main:app
 - If installed but not in PATH, reinstall in the same environment as the backend
 
 ### "CORS error" in browser console
-- Verify the FastAPI backend is running on `http://localhost:8000`
-- Check that CORSMiddleware in `backend/main.py` allows `http://localhost:5173`
+- Verify the FastAPI backend is running
+- Check `CORS_ORIGINS` includes your frontend domain (for local dev, defaults already include localhost ports)
 
 ### "Failed to load manifest"
 - Confirm the IIIF manifest URL is reachable
