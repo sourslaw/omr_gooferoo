@@ -1,0 +1,64 @@
+IIIF Sheet Music OMR Player - Project Structure
+===============================================
+
+omr_gooferoo/
+│
+├── 📋 Documentation
+│   ├── README.md                     [Main documentation & setup guide]
+│   ├── QUICK_START.md               [1-minute quick start guide]
+│   └── DEVELOPMENT.md               [Architecture & development guide]
+│
+├── .gitignore                       [Git ignore rules]
+│
+├── 📂 backend/                      [Python FastAPI Server]
+│   │
+│   ├── main.py                      [FastAPI app, /api/omr endpoint, CORS]
+│   ├── iiif_parser.py               [IIIF v2 manifest parsing & canvas extraction]
+│   ├── omr_service.py               [OMR execution (homr) & caching]
+│   ├── requirements.txt             [Python dependencies]
+│   │
+│   └── 📂 cache/                    [Auto-created: Cached MusicXML & images]
+│       ├── {cache_key}.musicxml
+│       └── {cache_key}.jpg
+│
+└── 📂 frontend/                     [React + Vite Application]
+    │
+    ├── package.json                 [npm dependencies & scripts]
+    ├── vite.config.js               [Vite build configuration]
+    ├── index.html                   [HTML entry point]
+    │
+    └── 📂 src/                      [React Source Code]
+        │
+        ├── main.jsx                 [React app entry point]
+        ├── App.jsx                  [Main layout & state management]
+        ├── App.css                  [Global styles]
+        │
+        └── 📂 components/           [Reusable React Components]
+            │
+            ├── UniversalViewerWrapper.jsx
+            │   [Embeds IIIF manifest viewer, tracks canvas changes]
+            │
+            └── ScoreAudioPlayer.jsx
+                [MusicXML display via OSMD + Web Audio playback via Tone.js]
+
+Key Features:
+=============
+✅ Full-stack IIIF Sheet Music Viewer with OMR
+✅ Preconfigured manifests from University of Minnesota Libraries
+✅ Real-time Optical Music Recognition (via homr)
+✅ Interactive MusicXML display with OSMD
+✅ Web Audio synthesis and playback with Tone.js
+✅ Smart caching for instant repeat access
+✅ Playback controls: Play/Pause/Stop/Tempo
+✅ MusicXML export functionality
+✅ CORS-enabled REST API
+✅ Comprehensive documentation
+
+Dependencies:
+==============
+Backend:  FastAPI, Uvicorn, Requests, homr (OMR engine), Pydantic
+Frontend: React, Vite, Universal Viewer, OpenSheetMusicDisplay, Tone.js, Axios
+
+For detailed documentation, see README.md
+For quick setup, see QUICK_START.md
+For development, see DEVELOPMENT.md
