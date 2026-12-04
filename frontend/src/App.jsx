@@ -59,6 +59,7 @@ function App() {
         if (!cancelled) {
           setManifestPages([]);
           setCurrentCanvasIndex(0);
+          setError('✗ Could not load manifest pages. Check backend status and manifest URL.');
           console.error('Manifest info request failed:', err);
         }
       } finally {
@@ -99,6 +100,11 @@ function App() {
   }, []);
 
   const handleRunOMR = async () => {
+    if (manifestPages.length === 0) {
+      showAlert('✗ No pages are available for this manifest yet.', 'error');
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     setMusicxml(null);
@@ -225,7 +231,7 @@ function App() {
           <button 
             className="action-btn"
             onClick={handleRunOMR}
-            disabled={isLoading || !manifestUrl}
+            disabled={isLoading || isManifestLoading || !manifestUrl || manifestPages.length === 0}
           >
             {isLoading ? '🔄 Processing...' : '🎯 Listen to Current Page (Run OMR)'}
           </button>
