@@ -1,0 +1,71 @@
+"""
+OMR Service: Runs optical music recognition and manages caching.
+"""
+import os
+import subprocess
+from pathlib import Path
+import requests
+from typing import Tuple
+
+
+CACHE_DIR = Path(__file__).parent / "cache"
+CACHE_DIR.mkdir(exist_ok=True)
+
+
+def process_sheet_music(cache_key: str, image_url: str) -> Tuple[str, bool]:
+    """
+    Process sheet music via OMR (homr) with caching.
+    
+    Args:
+        cache_key: Filesystem-safe unique identifier for the page
+        image_url: Full IIIF Image API URL to fetch
+    
+    Returns:
+        Tuple of (musicxml_string, was_cached)
+    
+    Raises:
+        RuntimeError: If homr execution fails
+        requests.RequestException: If image download fails
+    """
+    musicxml_path = CACHE_DIR / f"{cache_key}.musicxml"
+    jpg_path = CACHE_DIR / f"{cache_key}.jpg"
+    
+    # Check cache first
+    if musicxml_path.exists():
+        with open(musicxml_path, "r", encoding="utf-8") as f:
+            return f.read(), True
+    
+    # Download image
+    headers = {
+        "User-Agent": "IIIF-OMR-Player/1.0 (+https://github.com/sourslaw/omr_gooferoo)"
+    }
+    response = requests.get(image_url, headers=headers, timeout=30)
+    response.raise_for_status()
+    
+    with open(jpg_path, "wb") as f:
+        f.write(response.content)
+    
+    # Run homr
+    try:
+        result = subprocess.run(
+            ["homr", str(jpg_path)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60
+        )
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(
+            f"OMR failed for {cache_key}: {e.stderr or e.stdout}"
+        )
+    except FileNotFoundError:
+        raise RuntimeError("homr not installed or not in PATH")
+    
+    # Read generated MusicXML
+    if not musicxml_path.exists():
+        raise RuntimeError(f"homr did not generate MusicXML for {cache_key}")
+    
+    with open(musicxml_path, "r", encoding="utf-8") as f:
+        musicxml_content = f.read()
+    
+    return musicxml_content, False
