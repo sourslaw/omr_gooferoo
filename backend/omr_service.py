@@ -17,6 +17,19 @@ OMR_ENGINE = os.getenv("OMR_ENGINE", "homr").strip().lower()
 AUDIVERIS_CMD = os.getenv("AUDIVERIS_CMD", "audiveris").strip() or "audiveris"
 
 
+def summarize_omr_output(output: str) -> str:
+    """Convert noisy engine stderr/stdout into a user-facing error."""
+    normalized = " ".join((output or "").split())
+    if "No regularly spaced lines found" in normalized or "No staffs found" in normalized:
+        return (
+            "No readable music staff lines were detected on this page. "
+            "Try a clearer/higher-resolution score page or a different manifest page."
+        )
+    if len(normalized) > 600:
+        return f"{normalized[:600]}..."
+    return normalized or "Unknown OMR engine error"
+
+
 def run_homr(jpg_path: Path, cache_key: str) -> None:
     """Run homr using the active Python environment, with CLI fallback."""
     commands = [
@@ -41,7 +54,7 @@ def run_homr(jpg_path: Path, cache_key: str) -> None:
             if command[:3] == [sys.executable, "-m", "homr.main"] and "No module named homr" in output:
                 last_missing = True
                 continue
-            raise RuntimeError(f"OMR failed for {cache_key}: {output or str(e)}")
+            raise RuntimeError(f"OMR failed for {cache_key}: {summarize_omr_output(output or str(e))}")
         except FileNotFoundError:
             last_missing = True
             continue
@@ -75,7 +88,7 @@ def run_audiveris(jpg_path: Path, cache_key: str) -> None:
         )
     except subprocess.CalledProcessError as e:
         output = (e.stderr or e.stdout or "").strip()
-        raise RuntimeError(f"OMR failed for {cache_key}: {output or str(e)}")
+        raise RuntimeError(f"OMR failed for {cache_key}: {summarize_omr_output(output or str(e))}")
     except FileNotFoundError:
         raise RuntimeError("audiveris is not installed or not in PATH")
 
@@ -141,9 +154,16 @@ def process_sheet_music(cache_key: str, image_url: str) -> Tuple[str, bool]:
             raise RuntimeError(f"homr did not generate MusicXML for {cache_key}")
         musicxml_content = musicxml_path.read_text(encoding="utf-8")
     elif OMR_ENGINE == "audiveris":
-        run_audiveris(jpg_path, cache_key)
-        musicxml_content = read_audiveris_musicxml(cache_key)
-        musicxml_path.write_text(musicxml_content, encoding="utf-8")
+        try:
+            run_audiveris(jpg_path, cache_key)
+            musicxml_content = read_audiveris_musicxml(cache_key)
+            musicxml_path.write_text(musicxml_content, encoding="utf-8")
+        except RuntimeError as audiveris_error:
+            # Fallback to homr when Audiveris cannot detect valid staff lines.
+            run_homr(jpg_path, cache_key)
+            if not musicxml_path.exists():
+                raise RuntimeError(str(audiveris_error))
+            musicxml_content = musicxml_path.read_text(encoding="utf-8")
     else:
         raise RuntimeError(
             f"Unsupported OMR engine '{OMR_ENGINE}'. Use 'homr' or 'audiveris'."

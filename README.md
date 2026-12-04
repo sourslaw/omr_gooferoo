@@ -270,6 +270,11 @@ Then set frontend `VITE_API_BASE_URL` to that backend URL.
 - Install Audiveris and verify `audiveris -version` works in the same environment
 - Set `OMR_ENGINE=audiveris` only after Audiveris CLI is available
 
+### "No readable music staff lines were detected on this page"
+- The selected image likely has no clear staff notation at usable quality.
+- Try another page/canvas from the manifest or a higher-quality source image.
+- In `OMR_ENGINE=audiveris` mode, the backend automatically falls back to `homr` before returning this error.
+
 ### "CORS error" in browser console
 - Verify the FastAPI backend is running
 - Check `CORS_ORIGINS` includes your frontend domain (for local dev, defaults already include localhost ports)
